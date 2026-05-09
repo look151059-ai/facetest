@@ -1,0 +1,87 @@
+﻿<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>人臉年齡驗證系統</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <span class="logo">人臉年齡驗證系統</span>
+    <span class="tagline">Flask + OpenCV + SQLite</span>
+    <div class="stats-bar" id="statsBar">載入統計中...</div>
+  </div>
+</header>
+
+<main>
+  <section class="card upload-card">
+    <h2>圖片上傳 / 攝影機</h2>
+
+    <div class="tab-group">
+      <button class="tab active" data-tab="upload">上傳圖片</button>
+      <button class="tab" data-tab="camera">使用攝影機</button>
+    </div>
+
+    <div id="tabUpload" class="tab-content">
+      <div class="drop-zone" id="dropZone">
+        <div class="drop-icon">IMG</div>
+        <p>把圖片拖曳到這裡，或選擇檔案。</p>
+        <input type="file" id="fileInput" accept="image/*" hidden />
+        <button class="btn btn-outline" id="btnChooseFile" type="button">選擇檔案</button>
+      </div>
+      <img id="previewUpload" class="preview-img hidden" alt="預覽圖片" />
+      <button class="btn btn-primary mt-1" id="btnAnalyzeUpload" disabled>開始分析</button>
+    </div>
+
+    <div id="tabCamera" class="tab-content hidden">
+      <video id="video" autoplay playsinline></video>
+      <canvas id="snapCanvas" hidden></canvas>
+      <div class="cam-btns">
+        <button class="btn btn-outline" id="btnCamStart">啟動攝影機</button>
+        <button class="btn btn-primary" id="btnSnap" disabled>拍照並分析</button>
+      </div>
+    </div>
+
+    <div id="spinner" class="spinner hidden">
+      <div class="spin-circle"></div>
+      <span>分析中...</span>
+    </div>
+  </section>
+
+  <section class="card result-card">
+    <h2>分析結果</h2>
+
+    <div id="resultEmpty" class="placeholder">請先上傳圖片或使用攝影機拍照。</div>
+
+    <div id="resultContent" class="hidden">
+      <div id="resultBanner" class="banner"></div>
+      <img id="resultImage" class="result-img" alt="分析結果圖片" />
+      <div id="faceList" class="face-list"></div>
+    </div>
+  </section>
+</main>
+
+<section class="card history-card">
+  <div class="history-header">
+    <h2>歷史紀錄</h2>
+    <button class="btn btn-sm" onclick="loadHistory()">重新整理</button>
+  </div>
+  <div class="table-wrap">
+    <table id="historyTable">
+      <thead>
+        <tr>
+          <th>#</th><th>時間</th><th>來源</th><th>人臉數</th><th>是否全成年</th>
+        </tr>
+      </thead>
+      <tbody id="historyBody">
+        <tr><td colspan="5" class="empty-row">載入中...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>

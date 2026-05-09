@@ -1,0 +1,5 @@
+﻿# Optional dependencies (advanced model backends)
+# Install only when your environment is ready for them.
+
+deepface>=0.0.93
+face-recognition>=1.3.0

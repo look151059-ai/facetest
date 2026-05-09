@@ -1,0 +1,29 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual environments
+.venv/
+.venv_py312/
+venv/
+
+# Local app data
+uploads/
+*.db
+*.db-journal
+
+# IDE
+.vscode/
+
+# Temporary
+.tmp/
+
+# OS
+.DS_Store
+Thumbs.db
+
+deploy_repo/
+repo_git/
+.claude/
