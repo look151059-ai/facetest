@@ -85,9 +85,12 @@ def index():
 @app.route('/api/analyze', methods=['POST'])
 def analyze():
     image, source = None, 'unknown'
+    body = {}
+    is_realtime = False
 
     if request.content_type and 'application/json' in request.content_type:
         body = request.get_json(silent=True) or {}
+        is_realtime = bool(body.get('realtime', False))
         if 'image' not in body:
             return jsonify({'error': 'Missing field: image (base64 data URL).'}), 400
         try:
@@ -120,21 +123,22 @@ def analyze():
             r['identity'] = search_known_face(r['encoding'])
 
     db_warning = None
-    try:
-        safe_results = [{k: v for k, v in r.items() if k != 'encoding'} for r in results]
-        det_id = log_detection(source, faces_count, all_adults, json.dumps(safe_results, ensure_ascii=False))
+    if not is_realtime:
+        try:
+            safe_results = [{k: v for k, v in r.items() if k != 'encoding'} for r in results]
+            det_id = log_detection(source, faces_count, all_adults, json.dumps(safe_results, ensure_ascii=False))
 
-        for r in results:
-            log_face(
-                det_id,
-                r['age'] if r['age'] is not None else -1,
-                r.get('age_range', ''),
-                r['is_adult'],
-                json.dumps(r.get('encoding') or []),
-                r.get('identity'),
-            )
-    except Exception as e:
-        db_warning = f'Database logging failed: {e}'
+            for r in results:
+                log_face(
+                    det_id,
+                    r['age'] if r['age'] is not None else -1,
+                    r.get('age_range', ''),
+                    r['is_adult'],
+                    json.dumps(r.get('encoding') or []),
+                    r.get('identity'),
+                )
+        except Exception as e:
+            db_warning = f'Database logging failed: {e}'
 
     annotated = processor.annotate_image(image.copy(), results)
     _, buf = cv2.imencode('.jpg', annotated, [cv2.IMWRITE_JPEG_QUALITY, 88])

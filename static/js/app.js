@@ -2,6 +2,9 @@
 
 let uploadedFile = null;
 let videoStream = null;
+let realtimeTimer = null;
+let analyzingNow = false;
+let realtimeFrameCount = 0;
 
 async function loadStats() {
   try {
@@ -106,27 +109,82 @@ $('btnCamStart').addEventListener('click', async () => {
     stopCamera();
     return;
   }
+  const cameraIssue = getCameraBlockedReason();
+  if (cameraIssue) {
+    alert(cameraIssue);
+    return;
+  }
   try {
     videoStream = await navigator.mediaDevices.getUserMedia({ video: true });
     $('video').srcObject = videoStream;
     $('btnCamStart').textContent = '停止攝影機';
-    $('btnSnap').disabled = false;
+    $('btnSnap').disabled = true;
+    $('btnRealtime').disabled = true;
+    $('btnRealtime').textContent = '即時偵測中';
+    startRealtimeDetection();
   } catch {
     alert('無法使用攝影機，請確認瀏覽器權限。');
   }
 });
 
+function getCameraBlockedReason() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return '此瀏覽器不支援攝影機功能。';
+  }
+  const host = window.location.hostname || '';
+  const isLocalHost = host === 'localhost' || host === '127.0.0.1';
+  const isSecureHttp = window.location.protocol === 'https:';
+  if (!isSecureHttp && !isLocalHost) {
+    return `目前網址 ${window.location.origin} 不是安全來源，瀏覽器會封鎖攝影機。請改用 https 或 http://127.0.0.1:5000。`;
+  }
+  return '';
+}
+
 $('btnSnap').addEventListener('click', async () => {
+  if (realtimeTimer) stopRealtimeDetection();
   const video = $('video');
   const canvas = $('snapCanvas');
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
   canvas.getContext('2d').drawImage(video, 0, 0);
   const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
-  await analyze(JSON.stringify({ image: dataUrl }), 'json');
+  await analyze(JSON.stringify({ image: dataUrl }), 'json', { preserveLastResult: false });
 });
 
+$('btnRealtime').addEventListener('click', () => {
+  // Realtime mode is controlled automatically with camera start/stop.
+});
+
+function startRealtimeDetection() {
+  $('btnRealtime').textContent = '即時偵測中';
+  realtimeTimer = setInterval(captureAndAnalyzeFrame, 1200);
+  captureAndAnalyzeFrame();
+}
+
+function stopRealtimeDetection() {
+  if (realtimeTimer) {
+    clearInterval(realtimeTimer);
+    realtimeTimer = null;
+  }
+  $('btnRealtime').textContent = '開始即時偵測';
+  $('btnSnap').disabled = true;
+}
+
+async function captureAndAnalyzeFrame() {
+  if (analyzingNow || !videoStream) return;
+  const video = $('video');
+  if (!video.videoWidth || !video.videoHeight) return;
+
+  const canvas = $('snapCanvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+  await analyze(JSON.stringify({ image: dataUrl }), 'json', { preserveLastResult: true, silentSpinner: true, realtime: true });
+}
+
 function stopCamera() {
+  stopRealtimeDetection();
   if (videoStream) {
     videoStream.getTracks().forEach(t => t.stop());
     videoStream = null;
@@ -134,17 +192,35 @@ function stopCamera() {
   $('video').srcObject = null;
   $('btnCamStart').textContent = '啟動攝影機';
   $('btnSnap').disabled = true;
+  $('btnRealtime').disabled = true;
+  $('btnRealtime').textContent = '開始即時偵測';
 }
 
-async function analyze(body, bodyType) {
-  showSpinner(true);
-  hideResult();
+async function analyze(body, bodyType, options = {}) {
+  const preserveLastResult = Boolean(options.preserveLastResult);
+  const silentSpinner = Boolean(options.silentSpinner);
+  const isRealtime = Boolean(options.realtime);
+  if (analyzingNow) return;
+  analyzingNow = true;
+
+  if (!silentSpinner) showSpinner(true);
+  if (!preserveLastResult) hideResult();
 
   try {
     const opts = { method: 'POST' };
     if (bodyType === 'json') {
       opts.headers = { 'Content-Type': 'application/json' };
-      opts.body = body;
+      if (isRealtime) {
+        try {
+          const parsed = JSON.parse(body);
+          parsed.realtime = true;
+          opts.body = JSON.stringify(parsed);
+        } catch {
+          opts.body = body;
+        }
+      } else {
+        opts.body = body;
+      }
     } else {
       opts.body = body;
     }
@@ -164,12 +240,21 @@ async function analyze(body, bodyType) {
     }
 
     showResult(data);
-    await loadStats();
-    await loadHistory();
+    if (isRealtime) {
+      realtimeFrameCount += 1;
+      if (realtimeFrameCount % 10 === 0) {
+        await loadStats();
+      }
+    } else {
+      realtimeFrameCount = 0;
+      await loadStats();
+      await loadHistory();
+    }
   } catch (err) {
     showError(`網路錯誤：${err.message}`);
   } finally {
-    showSpinner(false);
+    if (!silentSpinner) showSpinner(false);
+    analyzingNow = false;
   }
 }
 
